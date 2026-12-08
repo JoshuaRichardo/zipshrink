@@ -1,0 +1,24 @@
+name: build-windows
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tes (di Windows asli)
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - name: Kumpulkan paket
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target\release\zipshrink.exe dist\
+          Copy-Item tools\tarik-zip-ke-sini.bat dist\
+          Copy-Item README.md dist\
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zipshrink-windows
+          path: dist
