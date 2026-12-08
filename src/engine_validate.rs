@@ -122,7 +122,7 @@ fn name_len(name: &OsStr) -> usize {
 /// Rejects a path the run would create whose file or folder names are too long
 /// (or, on unix, whose whole path exceeds `PATH_MAX`). Checked up front, so a
 /// zip that cannot be finished is refused before any of it is released.
-fn check_name_length(p: &Path) -> Result<(), EngineError> {
+pub(crate) fn check_name_length(p: &Path) -> Result<(), EngineError> {
     let long_name = p.components().any(|c| matches!(c, Component::Normal(n) if name_len(n) > MAX_NAME));
     let long_path = cfg!(unix) && p.as_os_str().len() >= 4096;
     if long_name || long_path {

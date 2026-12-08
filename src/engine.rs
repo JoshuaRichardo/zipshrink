@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use zip::result::ZipError;
 use zip::{ZipArchive, SUPPORTED_COMPRESSION_METHODS};
 
-use crate::engine_validate::{check_dest_name, NameSet, MAX_NAME, check_destinations, dest_key, part_path, same_dest, PART_SUFFIX};
+use crate::engine_validate::{check_name_length, check_dest_name, NameSet, MAX_NAME, check_destinations, dest_key, part_path, same_dest, PART_SUFFIX};
 use crate::extract::{create_dirs, extract_entry, remove_if_exists, Produced};
 use crate::journal::{journal_path, load_state, table_path, EntryMeta, Journal, JournalError};
 use crate::safe_path::dest_path;
@@ -277,6 +277,9 @@ fn read_table(archive: &ZipArchive<File>, dest: &Path) -> Result<Vec<Entry>, Eng
         let name = z.name()?.into_owned();
         let bad = |reason: String| EngineError::BadPath { name: name.clone(), reason };
         let path = dest_path(dest, &name).map_err(|r| bad(format!("{r:?}")))?;
+        // Before `enclosed_name`: on Windows it also rejects over-long names,
+        // and the user should get the precise reason.
+        check_name_length(&path)?;
         if z.enclosed_name().is_none() {
             return Err(bad("not enclosed in the destination".into()));
         }
