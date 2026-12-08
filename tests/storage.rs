@@ -27,6 +27,11 @@ fn punch_aligned_frees_prefix_and_keeps_length() {
         f.write_all(&chunk).unwrap();
     }
     f.sync_all().unwrap();
+    // The engine always works on a closed, flushed file that it reopens, so
+    // mirror that: marking a file sparse through the still-dirty handle that
+    // wrote it frees nothing on NTFS (seen on the first Windows CI run).
+    drop(f);
+    let mut f = OpenOptions::new().read(true).write(true).open(&path).unwrap();
 
     s.prepare(&f).unwrap();
     let unit = s.alloc_unit(&f).unwrap();
@@ -40,11 +45,17 @@ fn punch_aligned_frees_prefix_and_keeps_length() {
     assert_eq!(f.metadata().unwrap().len(), total, "file length must not change");
 
     let after = s.allocated(&f).unwrap();
+    let fresh = {
+        let g = OpenOptions::new().read(true).open(&path).unwrap();
+        s.allocated(&g).unwrap()
+    };
     assert!(
         before.saturating_sub(after) >= aligned - unit,
-        "allocated dropped by {} bytes, expected at least {}",
+        "allocated dropped by {} bytes, expected at least {} \
+         (before={before}, after={after}, after via fresh handle={fresh}, unit={unit}, path={})",
         before.saturating_sub(after),
-        aligned - unit
+        aligned - unit,
+        path.display()
     );
 
     let mut buf = vec![0u8; total as usize];
