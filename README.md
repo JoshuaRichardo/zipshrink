@@ -6,10 +6,10 @@ Zip 2 GB berisi data yang sudah terkompres (video, game, gambar) cukup butuh
 sekitar 2 GB total, bukan 4 GB. Kalau proses mati, jalankan perintah yang sama
 lagi untuk melanjutkan.
 
-> Status: kode jalur Windows sudah ditulis dan di-review, tetapi **belum pernah
-> dikompilasi atau dijalankan** di lingkungan pengembangan (hanya Linux yang
-> bisa dites di sana). Build dan uji pertama di Windows mungkin menemukan
-> masalah kecil. Ikuti rencana uji di bawah, mulai dari zip kecil.
+> Status: seluruh tes (termasuk tes crash di setiap langkah dan batas
+> ruang puncak) lolos di Windows asli, lewat GitHub Actions dan di laptop
+> pengembang. Tetap mulai dari zip kecil atau salinan, karena zip dihancurkan
+> selama ekstraksi.
 
 ## Batasan (jujur)
 
@@ -23,15 +23,53 @@ lagi untuk melanjutkan.
   dikembalikan**. Di akhir, file zip **dihapus**.
 - Zip terenkripsi dan zip terpecah (split) ditolak. Nama entri berbahaya
   (path keluar folder, nama cadangan Windows seperti CON/NUL) ditolak.
-- Tidak mempercepat ekstraksi. Hanya CLI, tanpa GUI.
+- Tidak mempercepat ekstraksi. Tampilannya konsol (baris perintah dan menu teks), bukan jendela GUI.
 
-## Cara tercepat (tanpa memasang Rust)
+## Instalasi (satu klik)
 
-Unduh paket `zipshrink-windows` dari tab Actions di GitHub (workflow `build-windows` membangun dan menguji di Windows asli), ekstrak, lalu **tarik file .zip ke `tarik-zip-ke-sini.bat`**. Hasilnya masuk ke folder di sebelah zip. Kalau terhenti, tarik zip yang sama lagi untuk melanjutkan.
+Tanpa Rust, tanpa admin, hanya untuk akun Anda.
+
+1. Buka tab **Actions** repo ini, klik run `build-windows` terbaru yang
+   bercentang hijau, lalu unduh artifact **zipshrink-windows** (bagian
+   *Artifacts* di bawah halaman run).
+2. Ekstrak zipnya. Klik dua kali **`zipshrink.exe`**.
+3. Muncul pertanyaan *Pasang sekarang?* Tekan **Enter**.
+
+Yang dilakukan pemasangan: menyalin program ke
+`%LOCALAPPDATA%\Programs\zipshrink`, menambah menu klik kanan
+**Ekstrak hemat ruang (zipshrink)** untuk file `.zip`, membuat pintasan di Start
+Menu, dan mendaftar di Settings > Apps. Setelah itu muncul menu alat:
+
+```
+1. Ekstrak file zip (baru atau melanjutkan)
+2. Pasang / perbarui zipshrink
+3. Copot zipshrink
+4. Bantuan
+0. Keluar
+```
+
+### Memakainya
+
+- **Klik kanan** file `.zip` > **Ekstrak hemat ruang (zipshrink)** (Windows 11:
+  *Show more options* dulu), atau buka menu alat dari Start Menu lalu pilih 1.
+- Jawab `y` saat ditanya. Hasilnya masuk ke folder di sebelah zip, dan zip
+  dihapus di akhir.
+- Kalau proses terhenti, pilih zip yang sama lagi untuk melanjutkan (tidak ditanya
+  konfirmasi lagi).
+- Zipnya harus berada di drive **NTFS**. exFAT/FAT32 ditolak sebelum ada yang
+  diubah.
+
+### Mencopot
+
+Menu alat > **3. Copot zipshrink**, atau Settings > Apps > zipshrink >
+Uninstall. Itu menghapus menu klik kanan, pintasan, entri Apps, dan folder
+programnya. File hasil ekstraksi tidak disentuh.
 
 ## Build di Windows
 
-1. Pasang Rust lewat <https://rustup.rs> (butuh toolchain MSVC bawaan rustup).
+1. Pasang Rust lewat <https://rustup.rs> (`winget install --id Rustlang.Rustup -e`),
+   dan **Visual Studio Build Tools** dengan komponen *Desktop development with C++*
+   (tanpa itu `cargo` gagal dengan `linker link.exe not found`).
 2. Di folder proyek:
 
 ```
@@ -39,7 +77,8 @@ cargo test
 cargo build --release
 ```
 
-Hasilnya: `target\release\zipshrink.exe` (satu file, tanpa instalasi).
+Hasilnya: `target\release\zipshrink.exe` (satu file). Klik dua kali untuk memasangnya
+(lihat *Instalasi*), atau jalankan dari terminal seperti di bawah.
 
 ## Pemakaian
 

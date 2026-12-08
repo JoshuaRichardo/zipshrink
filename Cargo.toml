@@ -25,6 +25,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Ioctl",
     "Win32_System_SystemServices",
     "Win32_Security",
+    "Win32_System_Console",
 ] }
 
 [target.'cfg(unix)'.dependencies]

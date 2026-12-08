@@ -9,6 +9,8 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod menu;
+
 use zipshrink::engine::{run, EngineError, Options, Step};
 use zipshrink::journal::{journal_path, table_path, Journal, JournalError};
 use zipshrink::preflight::preflight;
@@ -23,6 +25,8 @@ perintah yang sama lagi untuk melanjutkan.
 
   folder-tujuan   bawaan: folder di samping zip, bernama seperti zip tanpa .zip
   --overwrite     timpa file yang sudah ada di folder tujuan
+  --menu          mode menu klik kanan: minta konfirmasi (kecuali melanjutkan)
+                  dan menahan jendela sampai Enter ditekan
   -h, --help      tampilkan bantuan ini
 
 Uji zip dulu dengan `7z t file.zip`: zip dihancurkan selama ekstraksi.
@@ -38,6 +42,8 @@ struct Args {
     zip: PathBuf,
     dest: Option<PathBuf>,
     overwrite: bool,
+    /// Right-click menu mode: ask before starting, keep the window open at the end.
+    interactive: bool,
 }
 
 enum Parsed {
@@ -48,12 +54,14 @@ enum Parsed {
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, String> {
     let mut positional = Vec::new();
     let mut overwrite = false;
+    let mut interactive = false;
     let mut options_done = false;
     for a in args {
         match a.to_str() {
             Some("--") if !options_done => options_done = true,
             Some("-h" | "--help") if !options_done => return Ok(Parsed::Help),
             Some("--overwrite") if !options_done => overwrite = true,
+            Some("--menu") if !options_done => interactive = true,
             Some(s) if !options_done && s.starts_with('-') && s.len() > 1 => {
                 return Err(format!("opsi tidak dikenal: {s}"));
             }
@@ -66,7 +74,7 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, String
     if it.next().is_some() {
         return Err("terlalu banyak argumen".into());
     }
-    Ok(Parsed::Run(Args { zip, dest, overwrite }))
+    Ok(Parsed::Run(Args { zip, dest, overwrite, interactive }))
 }
 
 /// Folder next to the zip named like the zip without `.zip` (any case);
@@ -261,7 +269,42 @@ fn damaged_help(zip: &Path, dest: &Path, started: bool) -> String {
     )
 }
 
+/// Waits for Enter so a window opened by the right-click menu stays readable.
+fn pause() {
+    println!();
+    print!("Tekan Enter untuk menutup jendela ini...");
+    let _ = io::stdout().flush();
+    let mut line = String::new();
+    let _ = io::stdin().read_line(&mut line);
+}
+
+/// Asks whether to start; only an explicit y/Y/ya continues.
+fn confirm(zip: &Path, dest: &Path) -> bool {
+    println!();
+    println!("File : {}", zip.display());
+    println!("Hasil: {}", dest.display());
+    println!();
+    println!("PERINGATAN: zip ini dihancurkan bertahap selama ekstraksi dan dihapus di akhir.");
+    println!("Simpan salinan kalau zip ini penting.");
+    println!();
+    print!("Lanjutkan? [y/N] ");
+    let _ = io::stdout().flush();
+    let mut line = String::new();
+    if io::stdin().read_line(&mut line).is_err() {
+        return false;
+    }
+    matches!(line.trim().to_lowercase().as_str(), "y" | "ya")
+}
+
 fn main() -> ExitCode {
+    // Klik dua kali pada exe: tampilkan menu alat.
+    if std::env::args_os().len() == 1 && menu::launched_by_double_click() {
+        return menu::run();
+    }
+    // Dipanggil dari Settings > Apps.
+    if std::env::args_os().len() == 2 && std::env::args_os().nth(1).is_some_and(|a| a == "--uninstall") {
+        return menu::uninstall_cli();
+    }
     let args = match parse_args(std::env::args_os().skip(1)) {
         Ok(Parsed::Run(a)) => a,
         Ok(Parsed::Help) => {
@@ -273,6 +316,15 @@ fn main() -> ExitCode {
             return ExitCode::from(REFUSED);
         }
     };
+    let interactive = args.interactive;
+    let code = cli(args);
+    if interactive {
+        pause();
+    }
+    code
+}
+
+fn cli(args: Args) -> ExitCode {
     let st = platform();
     if let Err(r) = preflight(&args.zip, st.as_ref()) {
         eprintln!("zipshrink: {r}");
@@ -281,6 +333,10 @@ fn main() -> ExitCode {
 
     let dest = args.dest.clone().unwrap_or_else(|| default_dest(&args.zip));
     let resuming = journal_path(&args.zip).exists();
+    if args.interactive && !resuming && !confirm(&args.zip, &dest) {
+        println!("Dibatalkan. Zip tidak diubah.");
+        return ExitCode::from(REFUSED);
+    }
     let mut out = io::stdout();
     if resuming {
         let _ = writeln!(out, "melanjutkan dari catatan sebelumnya ke {}", dest.display());
@@ -382,5 +438,7 @@ mod tests {
         assert!(parse(&[]).is_err());
         assert!(parse(&["a", "b", "c"]).is_err());
         assert!(parse(&["a", "-f"]).is_err());
+        let Ok(Parsed::Run(a)) = parse(&["--menu", "x.zip"]) else { panic!() };
+        assert!(a.interactive && !a.overwrite);
     }
 }
