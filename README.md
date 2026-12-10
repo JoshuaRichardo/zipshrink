@@ -13,7 +13,7 @@ lagi untuk melanjutkan.
 > pengembang. Tetap mulai dari zip kecil atau salinan, karena zip dihancurkan
 > selama ekstraksi.
 
-## Batasan (jujur)
+## Batasan
 
 - Hemat ruang **hanya** kalau isi zip sudah terkompres. Zip 2 GB yang
   mengembang jadi 5 GB tetap butuh sekitar 5 GB; yang hilang hanya kebutuhan
