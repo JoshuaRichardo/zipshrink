@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/zipshrink-logo-512.png" width="128" alt="logo zipshrink"></p>
+
 # zipshrink
 
 Alat baris perintah untuk Windows (NTFS) yang mengekstrak file zip sambil
